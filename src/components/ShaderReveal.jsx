@@ -1,11 +1,12 @@
-import React, { useRef, useMemo } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { shaderMaterial, useTexture } from "@react-three/drei";
+import React, { useRef, useMemo, useEffect, useState } from "react";
+import { Canvas, useFrame, extend } from "@react-three/fiber";
+import { shaderMaterial } from "@react-three/drei";
 import * as THREE from "three";
-import { extend } from "@react-three/fiber";
 import gsap from "gsap";
-
-// --- GLSL Shaders ---
+import {
+    getCachedRevealTexture,
+    loadRevealTexture,
+} from "../utils/revealTextures";
 
 const vertexShader = `
   varying vec2 vUv;
@@ -21,6 +22,7 @@ const fragmentShader = `
   uniform sampler2D uTexture;
   uniform sampler2D uMask;
   uniform float uProgress;
+  uniform float uImageAspect;
   varying vec2 vUv;
 
   // Simplex 2D noise
@@ -51,54 +53,46 @@ const fragmentShader = `
     return 130.0 * dot(m, g);
   }
 
+  vec2 getCoverUv(vec2 uv, float imgAspect) {
+    vec2 centered = uv - 0.5;
+    if (imgAspect > 1.0) {
+      centered.x /= imgAspect;
+    } else if (imgAspect > 0.0) {
+      centered.y *= imgAspect;
+    }
+    return clamp(centered + 0.5, 0.0, 1.0);
+  }
+
   void main() {
     vec2 uv = vUv;
-    
-    // Sample the smoke mask
-    // We can perturb the UVs for the mask slightly with noise to make it more alive
+
     float noiseVal = snoise(uv * 2.0 + uTime * 0.1);
-    vec2 maskUv = uv + noiseVal * 0.05;
+    vec2 maskUv = clamp(uv + noiseVal * 0.05, 0.0, 1.0);
     vec4 maskColor = texture2D(uMask, maskUv);
-    
-    // Use the red channel of the mask (assuming grayscale)
-    float maskVal = maskColor.r; 
-    
-    // Combine procedural noise with texture mask for detail
+
+    float maskVal = maskColor.r;
     float finalMask = maskVal + noiseVal * 0.1;
 
-    // Calculate reveal factor
-    // Map progress to cover the full range of mask values
-    float threshold = (uProgress * 1.5) - 0.2; 
-    
-    // Smooth edge for the reveal
+    // Start threshold slightly open so the color smoke blooms on frame 1
+    float threshold = (uProgress * 1.35) - 0.02;
+
     float visibility = 1.0 - smoothstep(threshold - 0.15, threshold + 0.15, finalMask);
-    
-    // Texture color
-    vec4 texColor = texture2D(uTexture, uv);
-    
-    // Edge effect (The "Color thrown" part)
-    // The edge is where visibility is transitioning
+
+    vec2 coverUv = getCoverUv(uv, uImageAspect);
+    vec4 texColor = texture2D(uTexture, coverUv);
+
     float edge = smoothstep(threshold - 0.15, threshold, finalMask) - smoothstep(threshold, threshold + 0.15, finalMask);
-    
-    // Boost the edge
-    vec3 edgeColor = uColor * 2.5;
-    
-    // Final color mixing
+
+    vec3 edgeColor = uColor * 2.0;
     vec3 col = mix(edgeColor, texColor.rgb, visibility);
-    
-    // Add some "smoke" density to the alpha
-    float finalAlpha = visibility;
-    
-    // Apply the edge color more strongly
     col = mix(col, edgeColor, edge * 0.8);
 
+    float finalAlpha = visibility;
     gl_FragColor = vec4(col, finalAlpha * texColor.a);
-    
+
     if (finalAlpha < 0.01) discard;
   }
 `;
-
-// --- Shader Material Definition ---
 
 const RevealMaterial = shaderMaterial(
     {
@@ -107,6 +101,7 @@ const RevealMaterial = shaderMaterial(
         uTexture: new THREE.Texture(),
         uMask: new THREE.Texture(),
         uProgress: 0,
+        uImageAspect: 1.0,
     },
     vertexShader,
     fragmentShader
@@ -114,38 +109,70 @@ const RevealMaterial = shaderMaterial(
 
 extend({ RevealMaterial });
 
-// --- Component ---
+class ShaderErrorBoundary extends React.Component {
+    constructor(props) {
+        super(props);
+        this.state = { hasError: false };
+    }
 
-const Scene = ({ image, color, isActive }) => {
+    static getDerivedStateFromError() {
+        return { hasError: true };
+    }
+
+    componentDidUpdate(prevProps) {
+        if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+            this.setState({ hasError: false });
+        }
+    }
+
+    render() {
+        if (this.state.hasError) {
+            return this.props.fallback;
+        }
+        return this.props.children;
+    }
+}
+
+const Scene = ({ texture, mask, color, isActive }) => {
     const materialRef = useRef();
-    // Load both the main image and the smoke mask
-    const [texture, mask] = useTexture([image, "/smoke_mask.png"]);
+    const threeColor = useMemo(() => new THREE.Color(color), [color]);
 
-    // Animate uniforms
-    useFrame((state, delta) => {
+    const imageAspect = useMemo(() => {
+        const img = texture?.image;
+        if (img && img.width && img.height) {
+            return img.width / img.height;
+        }
+        return 1.0;
+    }, [texture]);
+
+    useFrame((_, delta) => {
         if (materialRef.current) {
             materialRef.current.uTime += delta;
         }
     });
 
-    // Trigger reveal animation when isActive becomes true
-    React.useEffect(() => {
-        if (materialRef.current) {
-            if (isActive) {
-                // Reset and animate
-                materialRef.current.uProgress = 0;
-                gsap.to(materialRef.current, {
-                    uProgress: 1.0,
-                    duration: 2.5,
-                    ease: "power2.inOut",
-                    delay: 0.5, // Slight delay to wait for panel expansion
-                });
-            } else {
-                // Reset when closed
-                materialRef.current.uProgress = 0;
-            }
+    useEffect(() => {
+        const mat = materialRef.current;
+        if (!mat) return;
+
+        gsap.killTweensOf(mat);
+
+        if (isActive) {
+            mat.uProgress = 0;
+            gsap.to(mat, {
+                uProgress: 1.0,
+                duration: 1.5,
+                ease: "power2.out",
+                delay: 0,
+            });
+        } else {
+            mat.uProgress = 0;
         }
-    }, [isActive, image]);
+
+        return () => {
+            gsap.killTweensOf(mat);
+        };
+    }, [isActive, texture]);
 
     return (
         <mesh>
@@ -154,21 +181,136 @@ const Scene = ({ image, color, isActive }) => {
                 ref={materialRef}
                 uTexture={texture}
                 uMask={mask}
-                uColor={new THREE.Color(color)}
+                uColor={threeColor}
+                uImageAspect={imageAspect}
                 transparent
             />
         </mesh>
     );
 };
 
+const FallbackReveal = ({ image, color }) => {
+    const [imgFailed, setImgFailed] = useState(false);
+
+    useEffect(() => {
+        setImgFailed(false);
+    }, [image]);
+
+    return (
+        <div
+            className="w-full h-full relative overflow-hidden flex items-center justify-center"
+            style={{ backgroundColor: color }}
+        >
+            {!imgFailed && image ? (
+                <img
+                    src={image}
+                    alt=""
+                    onError={() => setImgFailed(true)}
+                    className="w-full h-full object-cover transition-opacity duration-500"
+                />
+            ) : (
+                <div
+                    className="w-full h-full opacity-40"
+                    style={{
+                        backgroundImage: "url(/smoke_mask.png)",
+                        backgroundSize: "cover",
+                        backgroundPosition: "center",
+                        mixBlendMode: "multiply",
+                    }}
+                />
+            )}
+        </div>
+    );
+};
+
 const ShaderReveal = ({ image, color, isActive }) => {
+    const [assets, setAssets] = useState(() => {
+        const cachedTexture = getCachedRevealTexture(image);
+        const cachedMask = getCachedRevealTexture("/smoke_mask.png");
+        if (cachedTexture && cachedMask) {
+            return {
+                status: "ready",
+                texture: cachedTexture,
+                mask: cachedMask,
+            };
+        }
+        return { status: "loading", texture: null, mask: null };
+    });
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const cachedTexture = getCachedRevealTexture(image);
+        const cachedMask = getCachedRevealTexture("/smoke_mask.png");
+        if (cachedTexture && cachedMask) {
+            setAssets((prev) =>
+                prev.status === "ready" &&
+                prev.texture === cachedTexture &&
+                prev.mask === cachedMask
+                    ? prev
+                    : {
+                          status: "ready",
+                          texture: cachedTexture,
+                          mask: cachedMask,
+                      }
+            );
+            return;
+        }
+
+        setAssets({ status: "loading", texture: null, mask: null });
+
+        Promise.all([
+            loadRevealTexture(image),
+            loadRevealTexture("/smoke_mask.png"),
+        ]).then(([texture, mask]) => {
+            if (cancelled) return;
+            if (texture && mask) {
+                setAssets({ status: "ready", texture, mask });
+            } else {
+                setAssets({ status: "fallback", texture: null, mask: null });
+            }
+        });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [image]);
+
+    if (!isActive) {
+        return null;
+    }
+
+    if (assets.status === "fallback") {
+        return <FallbackReveal image={image} color={color} />;
+    }
+
+    if (assets.status === "loading") {
+        return (
+            <div
+                className="w-full h-full animate-pulse opacity-30"
+                style={{ backgroundColor: color }}
+            />
+        );
+    }
+
     return (
         <div className="w-full h-full">
-            <Canvas camera={{ position: [0, 0, 3], fov: 75 }}>
-                <React.Suspense fallback={null}>
-                    <Scene image={image} color={color} isActive={isActive} />
-                </React.Suspense>
-            </Canvas>
+            <ShaderErrorBoundary
+                resetKey={image}
+                fallback={<FallbackReveal image={image} color={color} />}
+            >
+                <Canvas
+                    camera={{ position: [0, 0, 3], fov: 75 }}
+                    gl={{ antialias: true, alpha: true }}
+                >
+                    <Scene
+                        texture={assets.texture}
+                        mask={assets.mask}
+                        color={color}
+                        isActive={isActive}
+                    />
+                </Canvas>
+            </ShaderErrorBoundary>
         </div>
     );
 };

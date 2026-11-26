@@ -2,40 +2,55 @@ import React, { useRef, useEffect } from "react";
 import gsap from "gsap";
 import { FaTimes } from "react-icons/fa";
 import ShaderReveal from "./ShaderReveal";
+import { loadRevealTexture } from "../utils/revealTextures";
+
+const DEFAULT_GALLERY = [
+    "https://cdn.cosmos.so/e8eaf7c3-e472-4778-ab82-849fdcdc2d7b?format=webp&w=2048",
+    "https://cdn.cosmos.so/034752a9-581f-4a7e-8375-b85881d0c3fe?format=webp",
+    "https://cdn.cosmos.so/5de66b83-5920-45c1-a3a8-81bdb2d24a10?format=webp",
+    "https://cdn.cosmos.so/7de3a983-ba06-447f-8e3a-f8baba8e59b4?format=webp",
+    "https://cdn.cosmos.so/e9a9d991-b4a1-4fec-9272-be6ad5a647d9?format=webp",
+];
 
 const Panel = ({ data, isActive, onClick, isAnyActive }) => {
     const panelRef = useRef(null);
     const contentRef = useRef(null);
     const textRef = useRef(null);
-    const centerTextRef = useRef(null);
 
     useEffect(() => {
+        const panelEl = panelRef.current;
+        const contentEl = contentRef.current;
+        const textEl = textRef.current;
+
+        gsap.killTweensOf([panelEl, contentEl, textEl]);
+
         if (isActive) {
             // Active State
-            gsap.to(panelRef.current, {
+            gsap.to(panelEl, {
                 flexGrow: 1,
                 duration: 0.8,
                 ease: "power3.inOut",
-                minWidth: "60vw", // Large active panel
+                minWidth: "60vw",
             });
 
             // Smoothly scroll container to center the active panel while it expands
-            const container = panelRef.current.closest(".overflow-x-auto");
+            const container = panelEl?.closest(".overflow-x-auto");
             if (container) {
+                gsap.killTweensOf(container);
                 const containerWidth = container.offsetWidth;
                 const targetPanelWidth = window.innerWidth * 0.6; // 60vw
-                const rect = panelRef.current.getBoundingClientRect();
+                const rect = panelEl.getBoundingClientRect();
                 const containerRect = container.getBoundingClientRect();
 
-                // Calculate current position relative to the scrollable content
                 const currentRelativeLeft =
                     rect.left - containerRect.left + container.scrollLeft;
 
-                // Calculate target scroll position to center the panel
-                const targetScrollLeft =
+                const targetScrollLeft = Math.max(
+                    0,
                     currentRelativeLeft -
-                    containerWidth / 2 +
-                    targetPanelWidth / 2;
+                        containerWidth / 2 +
+                        targetPanelWidth / 2
+                );
 
                 gsap.to(container, {
                     scrollLeft: targetScrollLeft,
@@ -44,76 +59,80 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                 });
             }
 
-            gsap.to(contentRef.current, {
-                opacity: 1,
-                duration: 0.5,
-                delay: 0.4,
-                display: "flex",
-            });
+            if (contentEl) {
+                gsap.set(contentEl, { display: "flex" });
+                gsap.to(contentEl, {
+                    opacity: 1,
+                    duration: 0.35,
+                    delay: 0.05,
+                    ease: "power2.out",
+                });
+            }
 
-            gsap.to(textRef.current, {
+            gsap.to(textEl, {
                 opacity: 0,
-                duration: 0.3,
+                duration: 0.25,
+                ease: "power2.out",
             });
         } else if (isAnyActive) {
-            // Inactive State (when another panel is active) - No shrinking
-            gsap.to(panelRef.current, {
+            // Inactive State (when another panel is active)
+            gsap.to(panelEl, {
                 flexGrow: 0,
                 duration: 0.8,
                 ease: "power3.inOut",
-                minWidth: "7.5vw", // Maintain default width
+                minWidth: "7.5vw",
             });
 
-            gsap.to(contentRef.current, {
+            gsap.to(contentEl, {
                 opacity: 0,
-                duration: 0.3,
-                display: "none",
+                duration: 0.25,
+                onComplete: () => {
+                    if (contentEl) contentEl.style.display = "none";
+                },
             });
 
-            gsap.to(textRef.current, {
+            gsap.to(textEl, {
                 opacity: 1,
-                duration: 0.5,
-                delay: 0.4,
-            });
-
-            // Ensure center text is visible
-            gsap.to(centerTextRef.current, {
-                opacity: 1,
-                duration: 0.3,
+                duration: 0.4,
+                delay: 0.25,
             });
         } else {
             // Default State (no panels active)
-            gsap.to(panelRef.current, {
+            gsap.to(panelEl, {
                 flexGrow: 0,
                 duration: 0.8,
                 ease: "power3.inOut",
-                minWidth: isAnyActive ? "60px" : "7.8vw",
+                minWidth: "7.8vw",
             });
 
-            gsap.to(contentRef.current, {
+            gsap.to(contentEl, {
                 opacity: 0,
-                duration: 0.3,
-                display: "none",
+                duration: 0.25,
+                onComplete: () => {
+                    if (contentEl) contentEl.style.display = "none";
+                },
             });
 
-            gsap.to(textRef.current, {
+            gsap.to(textEl, {
                 opacity: 1,
-                duration: 0.5,
-                delay: 0.4,
-            });
-
-            gsap.to(centerTextRef.current, {
-                opacity: 1,
-                duration: 0.3,
-                delay: 0.2,
+                duration: 0.4,
+                delay: 0.25,
             });
         }
     }, [isActive, isAnyActive]);
+
+    const handlePreload = () => {
+        loadRevealTexture("/smoke_mask.png");
+        loadRevealTexture(data.image);
+    };
+
+    const galleryImages = data.gallery?.length ? data.gallery : DEFAULT_GALLERY;
 
     return (
         <div
             ref={panelRef}
             onClick={!isActive ? onClick : undefined}
+            onMouseEnter={handlePreload}
             style={{ backgroundColor: data.color }}
             className={`panel relative flex flex-col h-full overflow-hidden cursor-pointer border-r border-black/10 w-fit`}
         >
@@ -141,7 +160,7 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                         DESIGN
                     </h1>
                     <h1 className="font-eight text-2xl leading-[0.9]">SINCE</h1>
-                    <h1 className="font-eight text-2xl leading-[0.9]">1992</h1>
+                    <h1 className="font-eight text-2xl leading-[0.9]">{data.year}</h1>
                 </div>
 
                 {/* Footer */}
@@ -163,7 +182,8 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
             {/* Expanded Panel */}
             <div
                 ref={contentRef}
-                className="panel-expanded hidden opacity-0 absolute inset-0 flex flex-col bg-[#EBEBEB] text-black p-8 overflow-y-auto no-scrollbar"
+                style={{ display: "none" }}
+                className="panel-expanded opacity-0 absolute inset-0 flex flex-col bg-[#EBEBEB] text-black p-8 overflow-y-auto no-scrollbar"
             >
                 {/* Close Button */}
                 <button
@@ -194,7 +214,7 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                                 WEB <br />
                                 DESIGN <br />
                                 SINCE <br />
-                                1992
+                                {data.year}
                             </h2>
                         </div>
 
@@ -210,7 +230,7 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                 </div>
 
                 {/* Divider */}
-                <hr className="border-[#ccc] my-8 w-full" />
+                <div className="my-8 w-full" />
 
                 {/* Middle Section */}
                 <div className="flex w-full gap-10 mb-8">
@@ -234,12 +254,14 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                         <div className="absolute inset-0 flex justify-center items-center opacity-10 pointer-events-none">
                             {/* Background texture or shape if needed */}
                         </div>
-                        <div className="w-[300px] h-[300px]">
-                            <ShaderReveal
-                                image={data.image}
-                                color={data.color}
-                                isActive={isActive}
-                            />
+                        <div className="w-[300px] h-[300px] shrink-0">
+                            {isActive && (
+                                <ShaderReveal
+                                    image={data.image}
+                                    color={data.color}
+                                    isActive={isActive}
+                                />
+                            )}
                         </div>
                     </div>
                 </div>
@@ -247,13 +269,7 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                 {/* Bottom Section: Gallery */}
                 <div className="mt-auto">
                     <div className="grid grid-cols-5 gap-4 h-[180px]">
-                        {[
-                            "https://images.unsplash.com/photo-1515462277126-2dd0c162007a?q=80&w=300",
-                            "https://images.unsplash.com/photo-1500462918059-b1a0cb512f1d?q=80&w=300",
-                            "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=300",
-                            "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?q=80&w=300",
-                            "https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=300",
-                        ].map((img, i) => (
+                        {galleryImages.map((img, i) => (
                             <div
                                 key={i}
                                 className="h-full w-full overflow-hidden bg-gray-200"

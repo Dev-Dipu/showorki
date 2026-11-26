@@ -2,12 +2,15 @@ import React, { useState, useEffect, useRef } from "react";
 import Panel from "./Panel";
 import { panels } from "../data/panels";
 import gsap from "gsap";
+import { preloadRevealAssets } from "../utils/revealTextures";
 
 const Accordion = () => {
     const [activePanelId, setActivePanelId] = useState(null);
     const containerRef = useRef(null);
 
     useEffect(() => {
+        preloadRevealAssets(panels.map((panel) => panel.image));
+
         const ctx = gsap.context(() => {
             gsap.from(".panel", {
                 y: 1000,

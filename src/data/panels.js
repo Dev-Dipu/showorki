@@ -7,7 +7,7 @@ export const panels = [
         english: "Shadow Story",
         year: "1992",
         color: "#C7DDEA", // Muted Blue-Grey
-        image: "https://images.unsplash.com/photo-1483366774580-c49d38f1acf1?q=80&w=1000&auto=format&fit=crop", // Snowy mountain/pale blue
+        image: "https://cdn.cosmos.so/images/01a12c5a-e02a-7158-a9f9-7fff6c4e4fb1?format=webp", // Snowy mountain/pale blue
         description:
             "Exploring the depths of shadow and light in modern web design.",
         tags: ["Web Design", "Archive"],
@@ -19,7 +19,7 @@ export const panels = [
         english: "Mist Chapter",
         year: "1994",
         color: "#496F96", // Darker Blue
-        image: "https://images.unsplash.com/photo-1505118380757-91f5f5632de0?q=80&w=1000&auto=format&fit=crop", // Deep blue ocean
+        image: "https://cdn.cosmos.so/75e98961-7a25-4d8e-9c20-225eef44a4ae?format=webp", // Deep blue ocean
         description:
             "A journey through the misty landscapes of early internet aesthetics.",
         tags: ["Web Design", "Archive"],
@@ -31,7 +31,7 @@ export const panels = [
         english: "Black Dream",
         year: "2000",
         color: "#916040", // Brownish
-        image: "https://images.unsplash.com/photo-1447933601403-0c6688de566e?q=80&w=1000&auto=format&fit=crop", // Coffee beans/dark wood
+        image: "https://cdn.cosmos.so/08586803-23a6-402c-a084-a4f9e09111ef?format=webp", // Coffee beans/dark wood
         description: "Dreaming in monochrome: a study of contrast and void.",
         tags: ["Web Design", "Archive"],
     },
@@ -42,7 +42,7 @@ export const panels = [
         english: "Moon Shadow",
         year: "1999",
         color: "#D34242", // Red
-        image: "https://images.unsplash.com/photo-1515524738708-327f6b0033a7?q=80&w=1000&auto=format&fit=crop", // Red abstract/neon
+        image: "https://cdn.cosmos.so/1e06f1a7-4992-4351-b209-f8e3262ba4aa?format=webp", // Red abstract/neon
         description: "The moon's reflection on the digital ocean.",
         tags: ["Web Design", "Archive"],
     },
@@ -53,7 +53,7 @@ export const panels = [
         english: "Deep Shadow",
         year: "2005",
         color: "#CED1D4", // Light Grey
-        image: "https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?q=80&w=1000&auto=format&fit=crop", // Minimalist grey/white
+        image: "https://cdn.cosmos.so/26d1500b-de87-483f-9800-0f4e87823571?format=webp&w=2048", // Minimalist grey/white
         description: "Diving deep into the subconscious of user experience.",
         tags: ["Web Design", "Archive"],
     },
@@ -64,7 +64,7 @@ export const panels = [
         english: "Wings of Silence",
         year: "1809",
         color: "#5B5959", // Grey
-        image: "https://images.unsplash.com/photo-1517816743773-6e0fd518b4a6?q=80&w=1000&auto=format&fit=crop", // Dark grey texture
+        image: "https://cdn.cosmos.so/d7fb38f6-74fc-41a9-8bd9-d95782d2df99?format=webp", // Dark grey texture
         description: "Silence takes flight in this minimalist exploration.",
         tags: ["Web Design", "Archive"],
     },
@@ -75,7 +75,7 @@ export const panels = [
         english: "Mist Chapter",
         year: "2009",
         color: "#FDFDFD", // White-ish
-        image: "https://images.unsplash.com/photo-1493612276216-ee3925520721?q=80&w=1000&auto=format&fit=crop", // White minimalist
+        image: "https://cdn.cosmos.so/6965d5e2-e073-4cb3-885e-7fec5402caf3?format=webp", // White minimalist
         description: "Returning to the mist with a new perspective.",
         tags: ["Web Design", "Archive"],
     },
@@ -86,7 +86,7 @@ export const panels = [
         english: "Zero Record",
         year: "1999",
         color: "#FF5F36", // Coral
-        image: "https://images.unsplash.com/photo-1536514498073-50e69d39c6cf?q=80&w=1000&auto=format&fit=crop", // Orange sunset/sky
+        image: "https://cdn.cosmos.so/9c949305-b4b1-41ed-b4f8-2bc31705bb42?format=webp", // Orange sunset/sky
         description: "The beginning of a grand adventure.",
         tags: ["Web Design", "Archive"],
     },
@@ -97,7 +97,7 @@ export const panels = [
         english: "Flame Book",
         year: "2007",
         color: "#FFB587", // Sandy Brown
-        image: "https://images.unsplash.com/photo-1520962922320-2038eebab146?q=80&w=1000&auto=format&fit=crop", // Warm sand/desert
+        image: "https://cdn.cosmos.so/0821c8bc-886f-4b55-827a-787f545f0617?format=webp", // Warm sand/desert
         description: "Burning bright with passion and creativity.",
         tags: ["Web Design", "Archive"],
     },
@@ -108,7 +108,7 @@ export const panels = [
         english: "Phantom Crest",
         year: "2011",
         color: "#EBF3FF", // Lavender
-        image: "https://images.unsplash.com/photo-1516550893923-42d28e5677af?q=80&w=1000&auto=format&fit=crop", // Pale purple/blue sky
+        image: "https://cdn.cosmos.so/3e1c1bed-cb8b-4fbf-a98c-293807fab903?format=webp", // Pale purple/blue sky
         description: "A crest that fades into the digital ether.",
         tags: ["Web Design", "Archive"],
     },
@@ -119,7 +119,7 @@ export const panels = [
         english: "Night Clarity",
         year: "2015",
         color: "#23C1E6", // Sky Blue
-        image: "https://images.unsplash.com/photo-1500375592092-40eb2168fd21?q=80&w=1000&auto=format&fit=crop", // Bright blue sea/sky
+        image: "https://cdn.cosmos.so/55626f24-a890-446c-805f-936af7f70f77?format=webp", // Bright blue sea/sky
         description: "Clarity comes when the world sleeps.",
         tags: ["Web Design", "Archive"],
     },
@@ -130,7 +130,7 @@ export const panels = [
         english: "God of Sins",
         year: "1995",
         color: "#EAA605", // Goldenrod
-        image: "https://images.unsplash.com/photo-1477239439998-839196943351?q=80&w=1000&auto=format&fit=crop", // Yellow autumn/sunflower
+        image: "https://cdn.cosmos.so/9e8fb0ad-797d-4666-a312-9800a05a09ff?format=webp", // Yellow autumn/sunflower
         description: "Redemption through design.",
         tags: ["Web Design", "Archive"],
     },
@@ -141,7 +141,7 @@ export const panels = [
         english: "Harry",
         year: "2022",
         color: "#A07E74", // Rosy Brown
-        image: "https://images.unsplash.com/photo-1516975080664-ed2fc6a32937?q=80&w=1000&auto=format&fit=crop", // Muted pink/brown texture
+        image: "https://cdn.cosmos.so/7ebc8831-3043-4923-a96b-83fbee2cf144?format=webp", // Muted pink/brown texture
         description: "A modern classic.",
         tags: ["Web Design", "Archive"],
     },
