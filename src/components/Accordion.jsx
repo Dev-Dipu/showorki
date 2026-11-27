@@ -8,11 +8,18 @@ const DEFAULT_VW = 7.8;
 const INACTIVE_VW = 7.5;
 const ACTIVE_VW = 60;
 
-const Accordion = () => {
+const Accordion = ({
+    bookmarkedIds = [],
+    onToggleBookmark,
+    showBookmarksOnly = false,
+    reloadTrigger = 0,
+}) => {
     const [activeIndex, setActiveIndex] = useState(null);
     const containerRef = useRef(null);
     const panelRefs = useRef([]);
     const thumbImgRefs = useRef([]);
+    const hasMountedFilter = useRef(false);
+    const lastReloadTrigger = useRef(0);
 
     // Two copies ensure seamless infinite wrapping in both directions
     const repeatedPanels = [...panels, ...panels];
@@ -28,7 +35,16 @@ const Accordion = () => {
         startX: 0,
         lastX: 0,
         didDrag: false,
+        showBookmarksOnly: false,
+        bookmarkedIds: [],
+        panelX: new Array(totalCount).fill(0),
+        alignBookmarks: false,
+        alignProgress: 0,
+        alignStartX: new Array(totalCount).fill(0),
     });
+
+    animRef.current.showBookmarksOnly = showBookmarksOnly;
+    animRef.current.bookmarkedIds = bookmarkedIds;
 
     useEffect(() => {
         preloadRevealAssets(panels.map((panel) => panel.image));
@@ -50,6 +66,153 @@ const Accordion = () => {
         return () => ctx.revert();
     }, []);
 
+    // Replay initial folder-in entrance animation when Sidebar reload is clicked
+    useEffect(() => {
+        if (reloadTrigger === 0 || reloadTrigger === lastReloadTrigger.current) {
+            return;
+        }
+        lastReloadTrigger.current = reloadTrigger;
+
+        const s = animRef.current;
+        const allEls = panelRefs.current.filter(Boolean);
+        gsap.killTweensOf(allEls);
+        gsap.killTweensOf(s);
+
+        s.openFactor = 0;
+        s.activeIdx = null;
+        s.current = 0;
+        s.target = 0;
+        s.alignBookmarks = false;
+        s.alignProgress = 0;
+        if (s.showBookmarksOnly) {
+            s.skipFilterAnim = true;
+        }
+        setActiveIndex(null);
+
+        gsap.set(allEls, { pointerEvents: "auto" });
+        gsap.fromTo(
+            allEls,
+            { y: 1000, opacity: 0 },
+            {
+                y: 0,
+                opacity: 1,
+                duration: 1.4,
+                stagger: {
+                    from: "end",
+                    amount: 0.2,
+                },
+                ease: "expo.inOut",
+                delay: 0.1,
+            }
+        );
+    }, [reloadTrigger]);
+
+    // Smooth drop-down / rise-up animation ONLY when toggling Bookmark filter
+    useEffect(() => {
+        if (!hasMountedFilter.current) {
+            hasMountedFilter.current = true;
+            return;
+        }
+        if (animRef.current.skipFilterAnim) {
+            animRef.current.skipFilterAnim = false;
+            return;
+        }
+
+        const s = animRef.current;
+        const currentBookmarkedIds = s.bookmarkedIds;
+
+        // Close any open folder before filtering
+        if (s.activeIdx !== null) {
+            gsap.killTweensOf(s);
+            s.openFactor = 0;
+            s.activeIdx = null;
+            setActiveIndex(null);
+        }
+
+        const allEls = panelRefs.current.filter(Boolean);
+        gsap.killTweensOf(allEls);
+        gsap.killTweensOf(s);
+        s.alignBookmarks = false;
+        s.alignProgress = 0;
+
+        if (showBookmarksOnly) {
+            const hideEls = [];
+            const keepEls = [];
+
+            repeatedPanels.forEach((panel, idx) => {
+                const el = panelRefs.current[idx];
+                if (!el) return;
+                const isPrimaryBookmarked =
+                    idx < panels.length &&
+                    currentBookmarkedIds.includes(panel.id);
+                if (isPrimaryBookmarked) {
+                    keepEls.push(el);
+                } else {
+                    hideEls.push(el);
+                }
+            });
+
+            if (keepEls.length) {
+                gsap.set(keepEls, { pointerEvents: "auto" });
+                gsap.to(keepEls, {
+                    y: 0,
+                    opacity: 1,
+                    duration: 0.6,
+                    ease: "power2.out",
+                });
+            }
+
+            if (hideEls.length) {
+                gsap.set(hideEls, { pointerEvents: "none" });
+                const tl = gsap.timeline();
+                // Step 1: Unbookmarked folders anticipate upward slightly, then drop down
+                tl.to(hideEls, {
+                    y: -22,
+                    duration: 0.22,
+                    stagger: {
+                        from: "end",
+                        amount: 0.12,
+                    },
+                    ease: "power2.out",
+                }).to(hideEls, {
+                    y: 1000,
+                    opacity: 0,
+                    duration: 0.95,
+                    stagger: {
+                        from: "end",
+                        amount: 0.22,
+                    },
+                    ease: "expo.inOut",
+                    onComplete: () => {
+                        // Step 2: Snapshot current positions & slide remaining bookmarked folders with anticipation
+                        for (let i = 0; i < panels.length; i++) {
+                            s.alignStartX[i] = s.panelX[i];
+                        }
+                        s.alignBookmarks = true;
+                        s.alignProgress = 0;
+                        gsap.to(s, {
+                            alignProgress: 1,
+                            duration: 1.05,
+                            ease: "back.inOut(1.25)",
+                        });
+                    },
+                });
+            }
+        } else {
+            gsap.set(allEls, { pointerEvents: "auto" });
+            gsap.to(allEls, {
+                y: 0,
+                opacity: 1,
+                duration: 1.25,
+                stagger: {
+                    from: "end",
+                    amount: 0.25,
+                },
+                ease: "expo.inOut",
+            });
+        }
+    }, [showBookmarksOnly]);
+
     useEffect(() => {
         let rafId;
         const container = containerRef.current;
@@ -64,7 +227,75 @@ const Accordion = () => {
             const containerWidth = container?.offsetWidth || window.innerWidth;
             const halfContainer = containerWidth / 2;
 
-            if (s.activeIdx === null && s.openFactor < 0.001) {
+            if (s.showBookmarksOnly) {
+                // Filtered bookmarks layout (non-bookmarked panels stay at current x while dropping down)
+                const bookmarkedOrder = [];
+                for (let i = 0; i < panels.length; i++) {
+                    if (s.bookmarkedIds.includes(panels[i].id)) {
+                        bookmarkedOrder.push(i);
+                    }
+                }
+
+                const f = s.openFactor;
+                const curActiveW = defaultW + (activeW - defaultW) * f;
+                const curInactiveW = defaultW + (inactiveW - defaultW) * f;
+                const targetCenterX = (containerWidth - activeW) / 2;
+                const activeOrderPos =
+                    s.activeIdx !== null
+                        ? bookmarkedOrder.indexOf(s.activeIdx)
+                        : -1;
+                const activeX =
+                    s.activeIdx !== null
+                        ? s.activeStartX + (targetCenterX - s.activeStartX) * f
+                        : 0;
+
+                bookmarkedOrder.forEach((panelIdx, orderPos) => {
+                    const panelEl = panelRefs.current[panelIdx];
+                    if (!panelEl) return;
+
+                    let targetX;
+                    let w;
+                    if (s.activeIdx !== null && activeOrderPos !== -1) {
+                        const diff = orderPos - activeOrderPos;
+                        if (diff === 0) {
+                            targetX = activeX;
+                            w = curActiveW;
+                        } else if (diff < 0) {
+                            targetX = activeX + diff * curInactiveW;
+                            w = curInactiveW;
+                        } else {
+                            targetX =
+                                activeX + curActiveW + (diff - 1) * curInactiveW;
+                            w = curInactiveW;
+                        }
+                        s.panelX[panelIdx] = targetX;
+                    } else if (s.alignBookmarks) {
+                        const startX = s.alignStartX[panelIdx] ?? 0;
+                        targetX = orderPos * defaultW;
+                        w = defaultW;
+                        s.panelX[panelIdx] =
+                            startX + (targetX - startX) * s.alignProgress;
+                    } else {
+                        // Hold current x while unbookmarked folders drop down
+                        w = defaultW;
+                    }
+
+                    const x = s.panelX[panelIdx];
+                    panelEl.style.width = `${w}px`;
+                    panelEl.style.translate = `${x}px 0px`;
+
+                    const thumbEl = thumbImgRefs.current[panelIdx];
+                    if (thumbEl) {
+                        const center = x + w / 2;
+                        const normalized = Math.max(
+                            -1,
+                            Math.min(1, (center - halfContainer) / halfContainer)
+                        );
+                        const parallaxX = -normalized * 22;
+                        thumbEl.style.transform = `translate3d(${parallaxX}%, 0, 0) scale(1.38)`;
+                    }
+                });
+            } else if (s.activeIdx === null && s.openFactor < 0.001) {
                 // Infinite scroll mode
                 s.current += (s.target - s.current) * 0.085;
 
@@ -78,6 +309,7 @@ const Accordion = () => {
                             totalDefaultW -
                         defaultW;
 
+                    s.panelX[i] = wrappedX;
                     panelEl.style.width = `${defaultW}px`;
                     panelEl.style.translate = `${wrappedX}px 0px`;
 
@@ -125,6 +357,7 @@ const Accordion = () => {
                         w = curInactiveW;
                     }
 
+                    s.panelX[i] = x;
                     panelEl.style.width = `${w}px`;
                     panelEl.style.translate = `${x}px 0px`;
 
@@ -159,31 +392,34 @@ const Accordion = () => {
             setActiveIndex(null);
             gsap.to(s, {
                 openFactor: 0,
-                duration: 0.8,
+                duration: 1.2,
                 ease: "power3.inOut",
                 onComplete: () => {
-                    // Sync infinite scroll offset to where activeIdx settled
-                    const vw = window.innerWidth / 100;
-                    const defaultW = DEFAULT_VW * vw;
-                    s.current = idx * defaultW - s.activeStartX;
-                    s.target = s.current;
+                    if (!s.showBookmarksOnly) {
+                        const vw = window.innerWidth / 100;
+                        const defaultW = DEFAULT_VW * vw;
+                        s.current = idx * defaultW - s.activeStartX;
+                        s.target = s.current;
+                    }
                     s.activeIdx = null;
                 },
             });
         } else {
-            // Opening a panel from infinite scroll (or switching)
+            // Opening a panel from current position (or switching)
             const vw = window.innerWidth / 100;
             const defaultW = DEFAULT_VW * vw;
             const totalDefaultW = totalCount * defaultW;
 
-            if (s.activeIdx === null) {
+            if (s.showBookmarksOnly) {
+                s.activeStartX = s.panelX[idx] ?? 0;
+                s.openFactor = 0;
+            } else if (s.activeIdx === null) {
                 const rawX = idx * defaultW - s.current;
                 s.activeStartX =
                     (((rawX + defaultW) % totalDefaultW) + totalDefaultW) %
                         totalDefaultW -
                     defaultW;
             } else {
-                // Switching from another open panel: compute current x of idx
                 const containerWidth =
                     containerRef.current?.offsetWidth || window.innerWidth;
                 const activeW = ACTIVE_VW * vw;
@@ -205,21 +441,21 @@ const Accordion = () => {
             setActiveIndex(idx);
             gsap.to(s, {
                 openFactor: 1,
-                duration: 0.8,
+                duration: 1.25,
                 ease: "power3.inOut",
             });
         }
     };
 
     const handleWheel = (e) => {
-        if (activeIndex !== null) return;
+        if (activeIndex !== null || showBookmarksOnly) return;
         const delta =
             Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
         animRef.current.target += delta * 1.1;
     };
 
     const handlePointerDown = (e) => {
-        if (activeIndex !== null) return;
+        if (activeIndex !== null || showBookmarksOnly) return;
         animRef.current.isDragging = true;
         animRef.current.didDrag = false;
         animRef.current.startX = e.clientX;
@@ -250,6 +486,14 @@ const Accordion = () => {
             onPointerCancel={handlePointerUp}
             className="relative h-screen w-full bg-[#191818] overflow-hidden select-none"
         >
+            {showBookmarksOnly && bookmarkedIds.length === 0 && (
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <p className="font-pp text-sm tracking-widest uppercase text-white/40">
+                        No bookmarked folders yet
+                    </p>
+                </div>
+            )}
+
             {repeatedPanels.map((panel, idx) => (
                 <Panel
                     key={`${panel.id}-${idx}`}
@@ -262,6 +506,8 @@ const Accordion = () => {
                     data={panel}
                     isActive={activeIndex === idx}
                     isAnyActive={activeIndex !== null}
+                    isBookmarked={bookmarkedIds.includes(panel.id)}
+                    onToggleBookmark={onToggleBookmark}
                     onClick={() => handlePanelClick(idx)}
                 />
             ))}

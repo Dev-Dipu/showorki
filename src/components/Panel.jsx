@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from "react";
 import gsap from "gsap";
-import { X } from "@phosphor-icons/react";
+import { X, BookmarkSimple } from "@phosphor-icons/react";
 import ShaderReveal from "./ShaderReveal";
 import HorizontalParallaxGallery from "./HorizontalParallaxGallery";
 import { loadRevealTexture } from "../utils/revealTextures";
@@ -14,7 +14,18 @@ const DEFAULT_GALLERY = [
 ];
 
 const Panel = React.forwardRef(
-    ({ data, thumbImgRef, isActive, onClick, isAnyActive }, ref) => {
+    (
+        {
+            data,
+            thumbImgRef,
+            isActive,
+            onClick,
+            isAnyActive,
+            isBookmarked,
+            onToggleBookmark,
+        },
+        ref
+    ) => {
         const contentRef = useRef(null);
         const textRef = useRef(null);
         const isFirstRender = useRef(true);
@@ -44,15 +55,15 @@ const Panel = React.forwardRef(
                     });
                     gsap.to(contentEl, {
                         opacity: 1,
-                        duration: 0.35,
-                        delay: 0.12,
+                        duration: 0.45,
+                        delay: 0.25,
                         ease: "power2.out",
                     });
                 }
 
                 gsap.to(textEl, {
                     opacity: 0,
-                    duration: 0.2,
+                    duration: 0.25,
                     ease: "power2.out",
                 });
             } else {
@@ -96,12 +107,14 @@ const Panel = React.forwardRef(
                     backgroundColor: data.color,
                     width: "7.8vw",
                 }}
-                className="panel absolute top-0 left-0 flex flex-col h-full overflow-hidden cursor-pointer border-r border-black/10 will-change-transform"
+                className={`panel absolute top-0 left-0 flex flex-col h-[calc(100vh+28px)] overflow-hidden cursor-pointer will-change-transform ${
+                    isActive ? "" : "border-r border-black/10"
+                }`}
             >
                 {/* Collapsed Panel */}
                 <div
                     ref={textRef}
-                    className="panel-collapsed absolute inset-0 flex flex-col justify-between items-center px-2 py-5"
+                    className="panel-collapsed absolute top-0 left-0 right-0 h-screen flex flex-col justify-between items-center px-2 py-5"
                 >
                     {/* Header */}
                     <div className="flex gap-2 h-1/3">
@@ -149,8 +162,9 @@ const Panel = React.forwardRef(
             <div
                 ref={contentRef}
                 style={{ visibility: "hidden" }}
-                className="panel-expanded opacity-0 pointer-events-none absolute top-0 left-0 bottom-0 w-[60vw] min-w-[60vw] h-full flex flex-col justify-between gap-4 bg-[#EBEBEB] text-black p-6 overflow-hidden"
+                className="panel-expanded opacity-0 pointer-events-none absolute inset-0 bg-[#EBEBEB] text-black overflow-hidden"
             >
+                <div className="w-[60vw] min-w-[60vw] h-screen flex flex-col justify-between gap-4 p-6 relative">
                 {/* Close Button */}
                 <button
                     onClick={(e) => {
@@ -165,12 +179,26 @@ const Panel = React.forwardRef(
                 {/* Top Section */}
                 <div className="flex w-full gap-10 h-[34%] min-h-0">
                     {/* Main Image */}
-                    <div className="w-[40%] h-full">
+                    <div className="w-[40%] h-full relative">
                         <img
                             src={data.image}
                             alt={data.title}
                             className="w-full h-full object-cover block"
                         />
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleBookmark?.(data.id);
+                            }}
+                            aria-label="Bookmark folder"
+                            className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-md bg-black/45 hover:bg-black/65 text-white cursor-pointer transition-colors"
+                        >
+                            <BookmarkSimple
+                                size={16}
+                                weight={isBookmarked ? "fill" : "regular"}
+                            />
+                        </button>
                     </div>
 
                     {/* Header Info */}
@@ -230,6 +258,7 @@ const Panel = React.forwardRef(
                         images={galleryImages}
                         isActive={isActive}
                     />
+                </div>
                 </div>
             </div>
             </div>
