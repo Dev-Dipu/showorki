@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from "react";
 
-const CARD_WIDTH = 155;
+const CARD_WIDTH = 140;
 const CARD_GAP = 16;
 const STEP = CARD_WIDTH + CARD_GAP;
 
@@ -105,7 +105,7 @@ const HorizontalParallaxGallery = ({ images, isActive }) => {
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            className="relative w-full h-[225px] overflow-hidden select-none cursor-grab active:cursor-grabbing touch-pan-y"
+            className="relative w-full h-[195px] overflow-hidden select-none cursor-grab active:cursor-grabbing touch-pan-y"
         >
             {repeatedImages.map((img, i) => (
                 <div

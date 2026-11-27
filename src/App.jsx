@@ -5,7 +5,7 @@ const App = () => {
     return (
         <div className="h-screen w-full flex bg-[#191818] overflow-hidden">
             <Sidebar />
-            <div className="flex-1 h-full overflow-x-auto overflow-y-hidden no-scrollbar">
+            <div className="flex-1 h-full overflow-hidden">
                 <Accordion />
             </div>
         </div>
