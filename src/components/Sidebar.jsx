@@ -1,15 +1,14 @@
 import React from "react";
 import {
-    FaRegCompass,
-    FaSearch,
-    FaRegHeart,
-    FaRegBookmark,
-    FaUndo,
-    FaChevronLeft,
-    FaChevronRight,
-} from "react-icons/fa";
-import { CgSpinner } from "react-icons/cg";
-import { IoDocumentTextOutline } from "react-icons/io5";
+    Spinner,
+    FileText,
+    MagnifyingGlass,
+    Heart,
+    BookmarkSimple,
+    ArrowCounterClockwise,
+    CaretLeft,
+    CaretRight,
+} from "@phosphor-icons/react";
 
 const Sidebar = () => {
     return (
@@ -19,40 +18,40 @@ const Sidebar = () => {
             {/* Top */}
             <div className="flex flex-col items-center">
                 <div className="w-10 h-10 flex justify-center items-center text-white mb-5">
-                    <CgSpinner size={24} className="animate-spin-slow" />
+                    <Spinner size={24} className="animate-spin-slow" />
                 </div>
             </div>
 
             {/* Middle */}
             <div className="flex flex-col gap-3">
                 <div className="w-10 h-10 flex justify-center items-center text-[#312E2E] bg-[#F4F4F4] rounded-lg cursor-pointer transition">
-                    <IoDocumentTextOutline size={20} />
+                    <FileText size={20} />
                 </div>
 
                 <div className="icon-btn">
-                    <FaSearch size={18} />
+                    <MagnifyingGlass size={18} />
                 </div>
 
                 <div className="icon-btn">
-                    <FaRegHeart size={18} />
+                    <Heart size={18} />
                 </div>
 
                 <div className="icon-btn">
-                    <FaRegBookmark size={18} />
+                    <BookmarkSimple size={18} />
                 </div>
 
                 <div className="icon-btn">
-                    <FaUndo size={16} />
+                    <ArrowCounterClockwise size={16} />
                 </div>
             </div>
 
             {/* Bottom */}
             <div className="flex flex-col gap-2">
                 <div className="icon-btn">
-                    <FaChevronLeft size={14} />
+                    <CaretLeft size={14} />
                 </div>
                 <div className="icon-btn">
-                    <FaChevronRight size={14} />
+                    <CaretRight size={14} />
                 </div>
             </div>
         </div>

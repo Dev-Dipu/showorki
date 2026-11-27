@@ -1,7 +1,8 @@
 import React, { useRef, useEffect } from "react";
 import gsap from "gsap";
-import { FaTimes } from "react-icons/fa";
+import { X } from "@phosphor-icons/react";
 import ShaderReveal from "./ShaderReveal";
+import HorizontalParallaxGallery from "./HorizontalParallaxGallery";
 import { loadRevealTexture } from "../utils/revealTextures";
 
 const DEFAULT_GALLERY = [
@@ -12,42 +13,55 @@ const DEFAULT_GALLERY = [
     "https://cdn.cosmos.so/e9a9d991-b4a1-4fec-9272-be6ad5a647d9?format=webp",
 ];
 
-const Panel = ({ data, isActive, onClick, isAnyActive }) => {
+const Panel = ({ data, index, isActive, onClick, isAnyActive }) => {
     const panelRef = useRef(null);
     const contentRef = useRef(null);
     const textRef = useRef(null);
+    const isFirstRender = useRef(true);
 
     useEffect(() => {
         const panelEl = panelRef.current;
         const contentEl = contentRef.current;
         const textEl = textRef.current;
 
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            gsap.set(panelEl, {
+                width: "7.8vw",
+                minWidth: "7.8vw",
+            });
+            gsap.set(contentEl, {
+                opacity: 0,
+                visibility: "hidden",
+                pointerEvents: "none",
+            });
+            gsap.set(textEl, { opacity: 1 });
+            return;
+        }
+
         gsap.killTweensOf([panelEl, contentEl, textEl]);
 
         if (isActive) {
             // Active State
             gsap.to(panelEl, {
-                flexGrow: 1,
+                width: "60vw",
+                minWidth: "60vw",
                 duration: 0.8,
                 ease: "power3.inOut",
-                minWidth: "60vw",
             });
 
-            // Smoothly scroll container to center the active panel while it expands
+            // Smoothly scroll container to center the active panel at its final position
             const container = panelEl?.closest(".overflow-x-auto");
             if (container) {
                 gsap.killTweensOf(container);
                 const containerWidth = container.offsetWidth;
                 const targetPanelWidth = window.innerWidth * 0.6; // 60vw
-                const rect = panelEl.getBoundingClientRect();
-                const containerRect = container.getBoundingClientRect();
-
-                const currentRelativeLeft =
-                    rect.left - containerRect.left + container.scrollLeft;
+                const inactivePanelWidth = window.innerWidth * 0.075; // 7.5vw
+                const finalRelativeLeft = index * inactivePanelWidth;
 
                 const targetScrollLeft = Math.max(
                     0,
-                    currentRelativeLeft -
+                    finalRelativeLeft -
                         containerWidth / 2 +
                         targetPanelWidth / 2
                 );
@@ -60,34 +74,43 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
             }
 
             if (contentEl) {
-                gsap.set(contentEl, { display: "flex" });
+                gsap.set(contentEl, {
+                    visibility: "visible",
+                    pointerEvents: "auto",
+                });
                 gsap.to(contentEl, {
                     opacity: 1,
                     duration: 0.35,
-                    delay: 0.05,
+                    delay: 0.12,
                     ease: "power2.out",
                 });
             }
 
             gsap.to(textEl, {
                 opacity: 0,
-                duration: 0.25,
+                duration: 0.2,
                 ease: "power2.out",
             });
         } else if (isAnyActive) {
             // Inactive State (when another panel is active)
             gsap.to(panelEl, {
-                flexGrow: 0,
+                width: "7.5vw",
+                minWidth: "7.5vw",
                 duration: 0.8,
                 ease: "power3.inOut",
-                minWidth: "7.5vw",
             });
 
             gsap.to(contentEl, {
                 opacity: 0,
-                duration: 0.25,
+                duration: 0.2,
+                ease: "power2.out",
                 onComplete: () => {
-                    if (contentEl) contentEl.style.display = "none";
+                    if (contentEl) {
+                        gsap.set(contentEl, {
+                            visibility: "hidden",
+                            pointerEvents: "none",
+                        });
+                    }
                 },
             });
 
@@ -99,17 +122,23 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
         } else {
             // Default State (no panels active)
             gsap.to(panelEl, {
-                flexGrow: 0,
+                width: "7.8vw",
+                minWidth: "7.8vw",
                 duration: 0.8,
                 ease: "power3.inOut",
-                minWidth: "7.8vw",
             });
 
             gsap.to(contentEl, {
                 opacity: 0,
-                duration: 0.25,
+                duration: 0.2,
+                ease: "power2.out",
                 onComplete: () => {
-                    if (contentEl) contentEl.style.display = "none";
+                    if (contentEl) {
+                        gsap.set(contentEl, {
+                            visibility: "hidden",
+                            pointerEvents: "none",
+                        });
+                    }
                 },
             });
 
@@ -119,7 +148,7 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                 delay: 0.25,
             });
         }
-    }, [isActive, isAnyActive]);
+    }, [isActive, isAnyActive, index]);
 
     const handlePreload = () => {
         loadRevealTexture("/smoke_mask.png");
@@ -133,8 +162,12 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
             ref={panelRef}
             onClick={!isActive ? onClick : undefined}
             onMouseEnter={handlePreload}
-            style={{ backgroundColor: data.color }}
-            className={`panel relative flex flex-col h-full overflow-hidden cursor-pointer border-r border-black/10 w-fit`}
+            style={{
+                backgroundColor: data.color,
+                width: "7.8vw",
+                minWidth: "7.8vw",
+            }}
+            className="panel relative shrink-0 flex flex-col h-full overflow-hidden cursor-pointer border-r border-black/10 will-change-[width]"
         >
             {/* Collapsed Panel */}
             <div
@@ -143,7 +176,7 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
             >
                 {/* Header */}
                 <div className="flex gap-2 h-1/3">
-                    <span className="vertical-text leading-none text-[12px] tracking-[2px] font-dmsans font-semibold ">
+                    <span className="vertical-text leading-none text-[12px] tracking-[2px] font-pp font-semibold">
                         {data.title}
                     </span>
                     <img
@@ -165,7 +198,7 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
 
                 {/* Footer */}
                 <div className="flex justify-center items-end gap-2 h-1/3">
-                    <span className="vertical-text text-[12px] font-semibold">
+                    <span className="vertical-text text-[12px] font-pp font-semibold leading-tight">
                         {data.year} / ARCHIVE
                     </span>
 
@@ -182,8 +215,8 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
             {/* Expanded Panel */}
             <div
                 ref={contentRef}
-                style={{ display: "none" }}
-                className="panel-expanded opacity-0 absolute inset-0 flex flex-col bg-[#EBEBEB] text-black p-8 overflow-y-auto no-scrollbar"
+                style={{ visibility: "hidden" }}
+                className="panel-expanded opacity-0 pointer-events-none absolute top-0 left-0 bottom-0 w-[60vw] min-w-[60vw] flex flex-col bg-[#EBEBEB] text-black p-8 overflow-y-auto no-scrollbar"
             >
                 {/* Close Button */}
                 <button
@@ -193,13 +226,13 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                     }}
                     className="absolute top-6 right-6 text-2xl cursor-pointer z-50 hover:rotate-90 transition-transform duration-300"
                 >
-                    <FaTimes />
+                    <X size={24} />
                 </button>
 
                 {/* Top Section */}
                 <div className="flex w-full gap-10 h-[45%] min-h-[300px]">
                     {/* Main Image */}
-                    <div className="w-[40%] h-full shadow-lg">
+                    <div className="w-[40%] h-full">
                         <img
                             src={data.image}
                             alt={data.title}
@@ -210,19 +243,17 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                     {/* Header Info */}
                     <div className="flex-1 flex flex-col justify-between py-2">
                         <div>
-                            <h2 className="text-5xl font-eight italic leading-[0.9] text-[#1a1a1a]">
-                                WEB <br />
-                                DESIGN <br />
-                                SINCE <br />
+                            <h2 className="text-5xl font-eight leading-[0.9] text-[#1a1a1a]">
+                                WEB DESIGN SINCE <br />
                                 {data.year}
                             </h2>
                         </div>
 
                         <div className="flex flex-col gap-2">
-                            <span className="text-sm font-dmsans tracking-widest uppercase text-[#555]">
+                            <span className="text-sm font-pp tracking-widest uppercase text-[#555] leading-tight">
                                 {data.year} / ARCHIVE
                             </span>
-                            <h1 className="text-4xl font-dmsans font-medium text-[#1a1a1a]">
+                            <h1 className="text-4xl font-pp font-medium text-[#1a1a1a] leading-tight">
                                 {data.title}
                             </h1>
                         </div>
@@ -236,7 +267,7 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                 <div className="flex w-full gap-10 mb-8">
                     {/* Description */}
                     <div className="w-1/2">
-                        <p className="text-[15px] leading-[1.8] font-mono text-[#333] text-justify">
+                        <p className="text-[15px] leading-tight font-pp text-[#333] text-justify">
                             <span className="float-left text-5xl font-eight leading-[0.8] mr-3 mt-[-4px]">
                                 I
                             </span>
@@ -244,7 +275,7 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                             much, but later it felt like the universe had paused
                             for me. A single second captured between who I was
                             and who I'm becoming. Maybe that's why I keep coming
-                            back to this frame — it feels like a quiet turning
+                            back to this frame - it feels like a quiet turning
                             point.
                         </p>
                     </div>
@@ -266,22 +297,12 @@ const Panel = ({ data, isActive, onClick, isAnyActive }) => {
                     </div>
                 </div>
 
-                {/* Bottom Section: Gallery */}
+                {/* Bottom Section: Infinite Horizontal Parallax Gallery */}
                 <div className="mt-auto">
-                    <div className="grid grid-cols-5 gap-4 h-[180px]">
-                        {galleryImages.map((img, i) => (
-                            <div
-                                key={i}
-                                className="h-full w-full overflow-hidden bg-gray-200"
-                            >
-                                <img
-                                    src={img}
-                                    className="w-full h-full object-cover hover:scale-110 transition-transform duration-700"
-                                    alt="gallery"
-                                />
-                            </div>
-                        ))}
-                    </div>
+                    <HorizontalParallaxGallery
+                        images={galleryImages}
+                        isActive={isActive}
+                    />
                 </div>
             </div>
         </div>

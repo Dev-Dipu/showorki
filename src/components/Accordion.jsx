@@ -34,9 +34,10 @@ const Accordion = () => {
 
     return (
         <div ref={containerRef} className="flex h-screen w-fit bg-[#191818]">
-            {panels.map((panel) => (
+            {panels.map((panel, index) => (
                 <Panel
                     key={panel.id}
+                    index={index}
                     data={panel}
                     isActive={activePanelId === panel.id}
                     isAnyActive={activePanelId !== null}

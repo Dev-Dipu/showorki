@@ -23,6 +23,9 @@ const fragmentShader = `
   uniform sampler2D uMask;
   uniform float uProgress;
   uniform float uImageAspect;
+  uniform vec2 uMouse;
+  uniform float uHover;
+  uniform vec2 uVelocity;
   varying vec2 vUv;
 
   // Simplex 2D noise
@@ -66,8 +69,19 @@ const fragmentShader = `
   void main() {
     vec2 uv = vUv;
 
-    float noiseVal = snoise(uv * 2.0 + uTime * 0.1);
-    vec2 maskUv = clamp(uv + noiseVal * 0.05, 0.0, 1.0);
+    // Liquid cursor distortion & ripple
+    vec2 toCursor = uv - uMouse;
+    float dist = length(toCursor);
+    float falloff = smoothstep(0.32, 0.0, dist) * uHover;
+    vec2 dir = dist > 0.0001 ? toCursor / dist : vec2(0.0);
+    float ripple = sin(dist * 26.0 - uTime * 5.0) * 0.018 * falloff;
+    float liquidNoise = snoise(uv * 5.0 + uTime * 0.6) * 0.015 * falloff;
+    vec2 liquidOffset = dir * ripple + vec2(liquidNoise) - uVelocity * falloff * 0.45;
+
+    vec2 distortedUv = clamp(uv + liquidOffset, 0.0, 1.0);
+
+    float noiseVal = snoise(distortedUv * 2.0 + uTime * 0.1);
+    vec2 maskUv = clamp(distortedUv + noiseVal * 0.05, 0.0, 1.0);
     vec4 maskColor = texture2D(uMask, maskUv);
 
     float maskVal = maskColor.r;
@@ -78,7 +92,7 @@ const fragmentShader = `
 
     float visibility = 1.0 - smoothstep(threshold - 0.15, threshold + 0.15, finalMask);
 
-    vec2 coverUv = getCoverUv(uv, uImageAspect);
+    vec2 coverUv = getCoverUv(distortedUv, uImageAspect);
     vec4 texColor = texture2D(uTexture, coverUv);
 
     float edge = smoothstep(threshold - 0.15, threshold, finalMask) - smoothstep(threshold, threshold + 0.15, finalMask);
@@ -102,6 +116,9 @@ const RevealMaterial = shaderMaterial(
         uMask: new THREE.Texture(),
         uProgress: 0,
         uImageAspect: 1.0,
+        uMouse: new THREE.Vector2(0.5, 0.5),
+        uHover: 0,
+        uVelocity: new THREE.Vector2(0, 0),
     },
     vertexShader,
     fragmentShader
@@ -133,9 +150,16 @@ class ShaderErrorBoundary extends React.Component {
     }
 }
 
-const Scene = ({ texture, mask, color, isActive }) => {
+const Scene = ({
+    texture,
+    mask,
+    color,
+    isActive,
+    pointerRef,
+}) => {
     const materialRef = useRef();
     const threeColor = useMemo(() => new THREE.Color(color), [color]);
+    const prevMouse = useRef(new THREE.Vector2(0.5, 0.5));
 
     const imageAspect = useMemo(() => {
         const img = texture?.image;
@@ -146,9 +170,25 @@ const Scene = ({ texture, mask, color, isActive }) => {
     }, [texture]);
 
     useFrame((_, delta) => {
-        if (materialRef.current) {
-            materialRef.current.uTime += delta;
-        }
+        const mat = materialRef.current;
+        if (!mat) return;
+
+        mat.uTime += delta;
+
+        const target = pointerRef.current;
+        const mouseLerp = 1 - Math.exp(-10 * delta);
+        const hoverLerp = 1 - Math.exp(-6 * delta);
+        const velLerp = 1 - Math.exp(-8 * delta);
+
+        mat.uMouse.x += (target.x - mat.uMouse.x) * mouseLerp;
+        mat.uMouse.y += (target.y - mat.uMouse.y) * mouseLerp;
+        mat.uHover += (target.hover - mat.uHover) * hoverLerp;
+
+        const vx = mat.uMouse.x - prevMouse.current.x;
+        const vy = mat.uMouse.y - prevMouse.current.y;
+        mat.uVelocity.x += (vx * 6.0 - mat.uVelocity.x) * velLerp;
+        mat.uVelocity.y += (vy * 6.0 - mat.uVelocity.y) * velLerp;
+        prevMouse.current.copy(mat.uMouse);
     });
 
     useEffect(() => {
@@ -160,10 +200,10 @@ const Scene = ({ texture, mask, color, isActive }) => {
         if (isActive) {
             mat.uProgress = 0;
             gsap.to(mat, {
-                uProgress: 1.0,
-                duration: 1.5,
+                uProgress: 0.48,
+                duration: 2.6,
                 ease: "power2.out",
-                delay: 0,
+                delay: 0.35,
             });
         } else {
             mat.uProgress = 0;
@@ -224,6 +264,7 @@ const FallbackReveal = ({ image, color }) => {
 };
 
 const ShaderReveal = ({ image, color, isActive }) => {
+    const pointerRef = useRef({ x: 0.5, y: 0.5, hover: 0 });
     const [assets, setAssets] = useState(() => {
         const cachedTexture = getCachedRevealTexture(image);
         const cachedMask = getCachedRevealTexture("/smoke_mask.png");
@@ -293,8 +334,24 @@ const ShaderReveal = ({ image, color, isActive }) => {
         );
     }
 
+    const handlePointerMove = (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        pointerRef.current.x = (e.clientX - rect.left) / rect.width;
+        pointerRef.current.y = 1 - (e.clientY - rect.top) / rect.height;
+        pointerRef.current.hover = 1;
+    };
+
+    const handlePointerLeave = () => {
+        pointerRef.current.hover = 0;
+    };
+
     return (
-        <div className="w-full h-full">
+        <div
+            className="w-full h-full cursor-pointer"
+            onPointerMove={handlePointerMove}
+            onPointerLeave={handlePointerLeave}
+        >
             <ShaderErrorBoundary
                 resetKey={image}
                 fallback={<FallbackReveal image={image} color={color} />}
@@ -308,6 +365,7 @@ const ShaderReveal = ({ image, color, isActive }) => {
                         mask={assets.mask}
                         color={color}
                         isActive={isActive}
+                        pointerRef={pointerRef}
                     />
                 </Canvas>
             </ShaderErrorBoundary>

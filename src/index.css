@@ -8,8 +8,8 @@
     .font-eight {
         font-family: "eight";
     }
-    .font-dmsans {
-        font-family: "dmsans";
+    .font-pp {
+        font-family: "pp", sans-serif;
     }
 
     /* Hide scrollbar for Chrome, Safari and Opera */
@@ -57,6 +57,12 @@
     src: url(/assets/fonts/eight.OTF);
 }
 @font-face {
-    font-family: "dmsans";
-    src: url(/assets/fonts/DMSans-Regular.ttf);
+    font-family: "pp";
+    src: url(/assets/fonts/PPNeueMontreal-Regular.ttf);
+    font-display: swap;
+}
+
+body {
+    font-family: "pp", sans-serif;
+    line-height: 1.15;
 }
