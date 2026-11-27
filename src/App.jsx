@@ -10,6 +10,7 @@ const App = () => {
     const [searchQuery, setSearchQuery] = useState("");
     const [reloadTrigger, setReloadTrigger] = useState(0);
     const [navTrigger, setNavTrigger] = useState({ dir: 0, tick: 0 });
+    const [hasActivePanel, setHasActivePanel] = useState(false);
     const searchInputRef = useRef(null);
 
     useEffect(() => {
@@ -85,7 +86,13 @@ const App = () => {
             />
             <div className="flex-1 h-full overflow-hidden relative">
                 {isSearchOpen && (
-                    <div className="absolute top-8 left-1/2 -translate-x-1/2 w-[540px] max-w-[85%] z-50">
+                    <div
+                        className={`absolute top-6 left-1/2 -translate-x-1/2 w-[540px] max-w-[85%] z-50 transition-all duration-300 ${
+                            hasActivePanel
+                                ? "opacity-0 -translate-y-4 pointer-events-none"
+                                : "opacity-100 translate-y-0"
+                        }`}
+                    >
                         <div className="flex items-center gap-3 px-4 py-2.5 bg-[#E6E6E4] text-[#222] rounded-sm">
                             <MagnifyingGlass
                                 size={16}
@@ -121,6 +128,7 @@ const App = () => {
                     searchQuery={searchQuery}
                     reloadTrigger={reloadTrigger}
                     navTrigger={navTrigger}
+                    onActiveChange={setHasActivePanel}
                 />
             </div>
         </div>

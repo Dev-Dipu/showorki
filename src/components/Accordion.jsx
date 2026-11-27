@@ -39,6 +39,7 @@ const Accordion = ({
     searchQuery = "",
     reloadTrigger = 0,
     navTrigger = { dir: 0, tick: 0 },
+    onActiveChange,
 }) => {
     const [activeIndex, setActiveIndex] = useState(null);
     const containerRef = useRef(null);
@@ -46,6 +47,10 @@ const Accordion = ({
     const thumbImgRefs = useRef([]);
     const hasMountedFilter = useRef(false);
     const lastReloadTrigger = useRef(0);
+
+    useEffect(() => {
+        onActiveChange?.(activeIndex !== null);
+    }, [activeIndex, onActiveChange]);
 
     // Two copies ensure seamless infinite wrapping in both directions
     const repeatedPanels = [...panels, ...panels];
