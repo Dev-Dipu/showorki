@@ -8,11 +8,37 @@ const DEFAULT_VW = 7.8;
 const INACTIVE_VW = 7.5;
 const ACTIVE_VW = 60;
 
+const getSearchMatchState = (panel, rawQuery) => {
+    const q = rawQuery.trim().toLowerCase();
+    if (!q) return "none";
+
+    const title = panel.title.toLowerCase();
+    const subtitle = panel.subtitle.toLowerCase();
+    const english = panel.english.toLowerCase();
+    const year = panel.year.toLowerCase();
+
+    if (title === q || subtitle === q || english === q) {
+        return "exact";
+    }
+    if (
+        title.includes(q) ||
+        subtitle.includes(q) ||
+        english.includes(q) ||
+        year.includes(q)
+    ) {
+        return "partial";
+    }
+    return "none";
+};
+
 const Accordion = ({
     bookmarkedIds = [],
     onToggleBookmark,
     showBookmarksOnly = false,
+    isSearchOpen = false,
+    searchQuery = "",
     reloadTrigger = 0,
+    navTrigger = { dir: 0, tick: 0 },
 }) => {
     const [activeIndex, setActiveIndex] = useState(null);
     const containerRef = useRef(null);
@@ -37,6 +63,8 @@ const Accordion = ({
         didDrag: false,
         showBookmarksOnly: false,
         bookmarkedIds: [],
+        isSearchOpen: false,
+        searchQuery: "",
         panelX: new Array(totalCount).fill(0),
         alignBookmarks: false,
         alignProgress: 0,
@@ -45,6 +73,8 @@ const Accordion = ({
 
     animRef.current.showBookmarksOnly = showBookmarksOnly;
     animRef.current.bookmarkedIds = bookmarkedIds;
+    animRef.current.isSearchOpen = isSearchOpen;
+    animRef.current.searchQuery = searchQuery;
 
     useEffect(() => {
         preloadRevealAssets(panels.map((panel) => panel.image));
@@ -107,6 +137,85 @@ const Accordion = ({
         );
     }, [reloadTrigger]);
 
+    // Search mode: drop all folders down, pop 20% for partial matches, 100% for exact match
+    useEffect(() => {
+        const s = animRef.current;
+
+        if (!isSearchOpen) {
+            if (!hasMountedFilter.current) return;
+            if (
+                !s.showBookmarksOnly &&
+                reloadTrigger === lastReloadTrigger.current
+            ) {
+                const allEls = panelRefs.current.filter(Boolean);
+                gsap.killTweensOf(allEls);
+                gsap.set(allEls, { pointerEvents: "auto" });
+                gsap.to(allEls, {
+                    y: 0,
+                    opacity: 1,
+                    duration: 1.15,
+                    stagger: { from: "end", amount: 0.22 },
+                    ease: "expo.inOut",
+                });
+            }
+            return;
+        }
+
+        if (s.activeIdx !== null) {
+            gsap.killTweensOf(s);
+            s.openFactor = 0;
+            s.activeIdx = null;
+            setActiveIndex(null);
+        }
+
+        const peekY = window.innerHeight * 0.8; // 20% visible from bottom
+
+        repeatedPanels.forEach((panel, idx) => {
+            const el = panelRefs.current[idx];
+            if (!el) return;
+
+            gsap.killTweensOf(el);
+
+            if (idx >= panels.length) {
+                gsap.set(el, { pointerEvents: "none" });
+                gsap.to(el, {
+                    y: 1000,
+                    opacity: 0,
+                    duration: 0.7,
+                    ease: "expo.inOut",
+                });
+                return;
+            }
+
+            const matchState = getSearchMatchState(panel, searchQuery);
+            if (matchState === "exact") {
+                gsap.set(el, { pointerEvents: "auto" });
+                gsap.to(el, {
+                    y: 0,
+                    opacity: 1,
+                    duration: 0.75,
+                    ease: "back.out(1.2)",
+                });
+            } else if (matchState === "partial") {
+                gsap.set(el, { pointerEvents: "auto" });
+                gsap.to(el, {
+                    y: peekY,
+                    opacity: 1,
+                    duration: 0.65,
+                    ease: "back.out(1.7)",
+                });
+            } else {
+                gsap.set(el, { pointerEvents: "none" });
+                gsap.to(el, {
+                    y: 1000,
+                    opacity: 0,
+                    duration: 0.75,
+                    ease: "expo.inOut",
+                });
+            }
+        });
+    }, [isSearchOpen, searchQuery]);
+
     // Smooth drop-down / rise-up animation ONLY when toggling Bookmark filter
     useEffect(() => {
         if (!hasMountedFilter.current) {
@@ -115,6 +224,9 @@ const Accordion = ({
         }
         if (animRef.current.skipFilterAnim) {
             animRef.current.skipFilterAnim = false;
+            return;
+        }
+        if (animRef.current.isSearchOpen) {
             return;
         }
 
@@ -227,8 +339,85 @@ const Accordion = ({
             const containerWidth = container?.offsetWidth || window.innerWidth;
             const halfContainer = containerWidth / 2;
 
-            if (s.showBookmarksOnly) {
-                // Filtered bookmarks layout (non-bookmarked panels stay at current x while dropping down)
+            if (s.isSearchOpen) {
+                // Search mode layout: center matched folders horizontally
+                const matchedOrder = [];
+                for (let i = 0; i < panels.length; i++) {
+                    if (
+                        getSearchMatchState(panels[i], s.searchQuery) !== "none"
+                    ) {
+                        matchedOrder.push(i);
+                    }
+                }
+
+                const f = s.openFactor;
+                const curActiveW = defaultW + (activeW - defaultW) * f;
+                const curInactiveW = defaultW + (inactiveW - defaultW) * f;
+                const activeOrderPos =
+                    s.activeIdx !== null
+                        ? matchedOrder.indexOf(s.activeIdx)
+                        : -1;
+                const totalOpenWidth =
+                    Math.max(0, matchedOrder.length - 1) * inactiveW + activeW;
+                const shouldCenter = totalOpenWidth > containerWidth;
+                const targetActiveX = shouldCenter
+                    ? (containerWidth - activeW) / 2
+                    : Math.max(0, activeOrderPos) * curInactiveW;
+                const activeX =
+                    s.activeIdx !== null
+                        ? s.activeStartX + (targetActiveX - s.activeStartX) * f
+                        : 0;
+
+                const groupWidth = matchedOrder.length * defaultW;
+                const groupStartX = Math.max(
+                    0,
+                    (containerWidth - groupWidth) / 2
+                );
+
+                matchedOrder.forEach((panelIdx, orderPos) => {
+                    const panelEl = panelRefs.current[panelIdx];
+                    if (!panelEl) return;
+
+                    let targetX;
+                    let w;
+                    if (s.activeIdx !== null && activeOrderPos !== -1) {
+                        const diff = orderPos - activeOrderPos;
+                        if (diff === 0) {
+                            targetX = activeX;
+                            w = curActiveW;
+                        } else if (diff < 0) {
+                            targetX = activeX + diff * curInactiveW;
+                            w = curInactiveW;
+                        } else {
+                            targetX =
+                                activeX + curActiveW + (diff - 1) * curInactiveW;
+                            w = curInactiveW;
+                        }
+                        s.panelX[panelIdx] = targetX;
+                    } else {
+                        targetX = groupStartX + orderPos * defaultW;
+                        w = defaultW;
+                        s.panelX[panelIdx] +=
+                            (targetX - s.panelX[panelIdx]) * 0.14;
+                    }
+
+                    const x = s.panelX[panelIdx];
+                    panelEl.style.width = `${w}px`;
+                    panelEl.style.translate = `${x}px 0px`;
+
+                    const thumbEl = thumbImgRefs.current[panelIdx];
+                    if (thumbEl) {
+                        const center = x + w / 2;
+                        const normalized = Math.max(
+                            -1,
+                            Math.min(1, (center - halfContainer) / halfContainer)
+                        );
+                        const parallaxX = -normalized * 22;
+                        thumbEl.style.transform = `translate3d(${parallaxX}%, 0, 0) scale(1.38)`;
+                    }
+                });
+            } else if (s.showBookmarksOnly) {
+                // Filtered bookmarks layout
                 const bookmarkedOrder = [];
                 for (let i = 0; i < panels.length; i++) {
                     if (s.bookmarkedIds.includes(panels[i].id)) {
@@ -239,14 +428,20 @@ const Accordion = ({
                 const f = s.openFactor;
                 const curActiveW = defaultW + (activeW - defaultW) * f;
                 const curInactiveW = defaultW + (inactiveW - defaultW) * f;
-                const targetCenterX = (containerWidth - activeW) / 2;
                 const activeOrderPos =
                     s.activeIdx !== null
                         ? bookmarkedOrder.indexOf(s.activeIdx)
                         : -1;
+                const totalOpenWidth =
+                    Math.max(0, bookmarkedOrder.length - 1) * inactiveW +
+                    activeW;
+                const shouldCenter = totalOpenWidth > containerWidth;
+                const targetActiveX = shouldCenter
+                    ? (containerWidth - activeW) / 2
+                    : Math.max(0, activeOrderPos) * curInactiveW;
                 const activeX =
                     s.activeIdx !== null
-                        ? s.activeStartX + (targetCenterX - s.activeStartX) * f
+                        ? s.activeStartX + (targetActiveX - s.activeStartX) * f
                         : 0;
 
                 bookmarkedOrder.forEach((panelIdx, orderPos) => {
@@ -381,6 +576,94 @@ const Accordion = ({
         return () => cancelAnimationFrame(rafId);
     }, [totalCount]);
 
+    // Handle Sidebar left/right navigation arrows
+    useEffect(() => {
+        if (!navTrigger || navTrigger.tick === 0) return;
+
+        const s = animRef.current;
+        const dir = navTrigger.dir;
+
+        if (s.activeIdx !== null) {
+            let targetIdx = null;
+
+            if (s.showBookmarksOnly) {
+                const bookmarkedOrder = [];
+                for (let i = 0; i < panels.length; i++) {
+                    if (s.bookmarkedIds.includes(panels[i].id)) {
+                        bookmarkedOrder.push(i);
+                    }
+                }
+                if (bookmarkedOrder.length > 1) {
+                    const pos = bookmarkedOrder.indexOf(s.activeIdx);
+                    const nextPos =
+                        (pos + dir + bookmarkedOrder.length) %
+                        bookmarkedOrder.length;
+                    targetIdx = bookmarkedOrder[nextPos];
+                }
+            } else if (s.isSearchOpen) {
+                const matchedOrder = [];
+                for (let i = 0; i < panels.length; i++) {
+                    if (
+                        getSearchMatchState(panels[i], s.searchQuery) !== "none"
+                    ) {
+                        matchedOrder.push(i);
+                    }
+                }
+                if (matchedOrder.length > 1) {
+                    const pos = matchedOrder.indexOf(s.activeIdx);
+                    const nextPos =
+                        (pos + dir + matchedOrder.length) % matchedOrder.length;
+                    targetIdx = matchedOrder[nextPos];
+                }
+            } else {
+                targetIdx = (s.activeIdx + dir + totalCount) % totalCount;
+            }
+
+            if (targetIdx !== null && targetIdx !== s.activeIdx) {
+                const vw = window.innerWidth / 100;
+                const inactiveW = INACTIVE_VW * vw;
+                const activeW = ACTIVE_VW * vw;
+                const containerWidth =
+                    containerRef.current?.offsetWidth || window.innerWidth;
+
+                gsap.killTweensOf(s);
+                if (s.showBookmarksOnly || s.isSearchOpen) {
+                    s.activeStartX = s.panelX[targetIdx] ?? 0;
+                    if (s.isSearchOpen && panelRefs.current[targetIdx]) {
+                        gsap.to(panelRefs.current[targetIdx], {
+                            y: 0,
+                            opacity: 1,
+                            duration: 0.65,
+                            ease: "power3.out",
+                        });
+                    }
+                } else {
+                    const prevCenterX = (containerWidth - activeW) / 2;
+                    const halfCount = Math.floor(totalCount / 2);
+                    let diff = targetIdx - s.activeIdx;
+                    if (diff > halfCount) diff -= totalCount;
+                    if (diff < -halfCount) diff += totalCount;
+                    s.activeStartX =
+                        diff < 0
+                            ? prevCenterX + diff * inactiveW
+                            : prevCenterX + activeW + (diff - 1) * inactiveW;
+                }
+
+                s.openFactor = 0;
+                s.activeIdx = targetIdx;
+                setActiveIndex(targetIdx);
+                gsap.to(s, {
+                    openFactor: 1,
+                    duration: 1.25,
+                    ease: "power3.inOut",
+                });
+            }
+        } else if (!s.showBookmarksOnly && !s.isSearchOpen) {
+            const step = (window.innerWidth / 100) * DEFAULT_VW * 3;
+            s.target += dir * step;
+        }
+    }, [navTrigger, totalCount]);
+
     const handlePanelClick = (idx) => {
         if (animRef.current.didDrag) return;
 
@@ -390,12 +673,25 @@ const Accordion = ({
         if (activeIndex === idx) {
             // Closing active panel
             setActiveIndex(null);
+            if (s.isSearchOpen && panelRefs.current[idx]) {
+                const matchState = getSearchMatchState(
+                    panels[idx],
+                    s.searchQuery
+                );
+                if (matchState === "partial") {
+                    gsap.to(panelRefs.current[idx], {
+                        y: window.innerHeight * 0.8,
+                        duration: 0.75,
+                        ease: "back.out(1.4)",
+                    });
+                }
+            }
             gsap.to(s, {
                 openFactor: 0,
                 duration: 1.2,
                 ease: "power3.inOut",
                 onComplete: () => {
-                    if (!s.showBookmarksOnly) {
+                    if (!s.showBookmarksOnly && !s.isSearchOpen) {
                         const vw = window.innerWidth / 100;
                         const defaultW = DEFAULT_VW * vw;
                         s.current = idx * defaultW - s.activeStartX;
@@ -410,9 +706,17 @@ const Accordion = ({
             const defaultW = DEFAULT_VW * vw;
             const totalDefaultW = totalCount * defaultW;
 
-            if (s.showBookmarksOnly) {
+            if (s.showBookmarksOnly || s.isSearchOpen) {
                 s.activeStartX = s.panelX[idx] ?? 0;
                 s.openFactor = 0;
+                if (s.isSearchOpen && panelRefs.current[idx]) {
+                    gsap.to(panelRefs.current[idx], {
+                        y: 0,
+                        opacity: 1,
+                        duration: 0.65,
+                        ease: "power3.out",
+                    });
+                }
             } else if (s.activeIdx === null) {
                 const rawX = idx * defaultW - s.current;
                 s.activeStartX =
@@ -448,14 +752,14 @@ const Accordion = ({
     };
 
     const handleWheel = (e) => {
-        if (activeIndex !== null || showBookmarksOnly) return;
+        if (activeIndex !== null || showBookmarksOnly || isSearchOpen) return;
         const delta =
             Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
         animRef.current.target += delta * 1.1;
     };
 
     const handlePointerDown = (e) => {
-        if (activeIndex !== null || showBookmarksOnly) return;
+        if (activeIndex !== null || showBookmarksOnly || isSearchOpen) return;
         animRef.current.isDragging = true;
         animRef.current.didDrag = false;
         animRef.current.startX = e.clientX;
@@ -486,13 +790,26 @@ const Accordion = ({
             onPointerCancel={handlePointerUp}
             className="relative h-screen w-full bg-[#191818] overflow-hidden select-none"
         >
-            {showBookmarksOnly && bookmarkedIds.length === 0 && (
+            {showBookmarksOnly && !isSearchOpen && bookmarkedIds.length === 0 && (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     <p className="font-pp text-sm tracking-widest uppercase text-white/40">
                         No bookmarked folders yet
                     </p>
                 </div>
             )}
+
+            {isSearchOpen &&
+                searchQuery.trim() !== "" &&
+                !panels.some(
+                    (panel) =>
+                        getSearchMatchState(panel, searchQuery) !== "none"
+                ) && (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <p className="font-pp text-sm tracking-widest uppercase text-white/40">
+                            No matching folders found
+                        </p>
+                    </div>
+                )}
 
             {repeatedPanels.map((panel, idx) => (
                 <Panel

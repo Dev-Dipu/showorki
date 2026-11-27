@@ -11,10 +11,17 @@ import {
 
 const Sidebar = ({
     showBookmarksOnly,
+    isSearchOpen,
     onShowAll,
     onToggleBookmarksView,
+    onToggleSearch,
     onReload,
+    onPrev,
+    onNext,
 }) => {
+    const isAllActive = !showBookmarksOnly && !isSearchOpen;
+    const isBookmarksActive = showBookmarksOnly && !isSearchOpen;
+
     return (
         <div className="h-full p-6">
             <div className="px-4 w-20 h-full bg-[#191818] flex flex-col justify-between items-center py-5 border border-[#9F9F9F] z-[100] rounded-2xl">
@@ -32,7 +39,7 @@ const Sidebar = ({
                         onClick={onShowAll}
                         aria-label="All folders"
                         className={
-                            !showBookmarksOnly
+                            isAllActive
                                 ? "w-10 h-10 flex justify-center items-center text-[#312E2E] bg-[#F4F4F4] rounded-lg cursor-pointer transition"
                                 : "icon-btn"
                         }
@@ -40,23 +47,32 @@ const Sidebar = ({
                         <FileText size={20} />
                     </button>
 
-                    <div className="icon-btn">
+                    <button
+                        type="button"
+                        onClick={onToggleSearch}
+                        aria-label="Search folders"
+                        className={
+                            isSearchOpen
+                                ? "w-10 h-10 flex justify-center items-center text-[#312E2E] bg-[#F4F4F4] rounded-lg cursor-pointer transition"
+                                : "icon-btn"
+                        }
+                    >
                         <MagnifyingGlass size={18} />
-                    </div>
+                    </button>
 
                     <button
                         type="button"
                         onClick={onToggleBookmarksView}
                         aria-label="Bookmarked folders"
                         className={
-                            showBookmarksOnly
+                            isBookmarksActive
                                 ? "w-10 h-10 flex justify-center items-center text-[#312E2E] bg-[#F4F4F4] rounded-lg cursor-pointer transition"
                                 : "icon-btn"
                         }
                     >
                         <BookmarkSimple
                             size={18}
-                            weight={showBookmarksOnly ? "fill" : "regular"}
+                            weight={isBookmarksActive ? "fill" : "regular"}
                         />
                     </button>
 
@@ -72,12 +88,22 @@ const Sidebar = ({
 
                 {/* Bottom */}
                 <div className="flex flex-col gap-2">
-                    <div className="icon-btn">
+                    <button
+                        type="button"
+                        onClick={onPrev}
+                        aria-label="Previous"
+                        className="icon-btn"
+                    >
                         <CaretLeft size={14} />
-                    </div>
-                    <div className="icon-btn">
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onNext}
+                        aria-label="Next"
+                        className="icon-btn"
+                    >
                         <CaretRight size={14} />
-                    </div>
+                    </button>
                 </div>
             </div>
         </div>
